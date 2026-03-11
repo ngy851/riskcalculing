@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="UTF-8">
+<title>Нойр орсон Амьдралын Эрүүл Мэндийн Нэгдсэн Тооцоологч</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f2f4f8;
+    display: flex;
+    justify-content: center;
+    padding: 30px;
+}
+.container {
+    width: 520px;
+    background: white;
+    padding: 25px;
+    border-radius: 15px;
+    box-shadow: 0 4px 25px rgba(0,0,0,0.1);
+}
+h2 {
+    text-align: center;
+    margin-bottom: 15px;
+}
+.row { display:flex; gap:10px; }
+.col { flex:1; }
+label { font-size: 14px; margin-top:6px; display:block; }
+input, select {
+    width: 100%;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    margin-bottom: 12px;
+}
+button {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    background: #007bff;
+    color: white;
+    border-radius: 8px;
+    font-size: 16px;
+}
+.result {
+    margin-top: 18px;
+    padding: 14px;
+    background: #eef5ff;
+    border-radius: 10px;
+}
+.small { font-size: 13px; color: #555; margin-top:6px; }
+</style>
+</head>
+
+<body>
+<div class="container">
+<h2>Амьдралын эрсдэл тооцоологч)</h2>
+
+<div class="row">
+  <div class="col">
+    <label>Нас</label>
+    <input type="number" id="age" placeholder="Жишээ: 30" value="30">
+  </div>
+  <div class="col">
+    <label>Жин (кг)</label>
+    <input type="number" id="weight" placeholder="Жишээ: 70" value="70">
+  </div>
+</div>
+
+<div class="row">
+  <div class="col">
+    <label>Өндөр (см)</label>
+    <input type="number" id="height" placeholder="Жишээ: 170" value="170">
+  </div>
+  <div class="col">
+    <label>Нойр (цаг/шөнө)</label>
+    <input type="number" id="sleep" step="0.1" min="0" max="24" placeholder="Жишээ: 7.5" value="7">
+  </div>
+</div>
+
+<label>Өдөрт тамхи (ширхэг)</label>
+<input type="number" id="cigs" placeholder="Жишээ: 10" value="10">
+
+<label>Өдөрт архи (unit)</label>
+<input type="number" id="alcohol" placeholder="Жишээ: 1" value="1">
+
+<label>Стресс (1–10)</label>
+<input type="number" id="stress" placeholder="Жишээ: 6" min="0" max="10" value="5">
+
+<button onclick="calculate()">Тооцоолох</button>
+
+<canvas id="chart" style="margin-top:18px;"></canvas>
+
+<div class="result" id="output"></div>
+<div class="small">Тайлбар: Энэ хэрэгсэл боловсролын зориулалттай. HR (hazard ratio) утгууд харьцангуй байж болно; клиник тооцоолол биш.</div>
+</div>
+
+<script>
+let chart;
+
+function computeHR_sleep(hours) {
+    // Идеал 7-9 цаг: HR = 1
+    if (hours >= 7 && hours <= 9) return 1.0;
+    if (hours < 7) {
+        return 1 + (7 - hours) * 0.05; // 1 цаг дутуу -> +5%
+    }
+    // hours > 9
+    return 1 + (hours - 9) * 0.02; // 1 цаг их -> +2%
+}
+
+function calculate() {
+    // Read inputs
+    let age = parseFloat(document.getElementById("age").value) || 30;
+    let weight = parseFloat(document.getElementById("weight").value) || 70;
+    let height = parseFloat(document.getElementById("height").value) || 170;
+    let sleep = parseFloat(document.getElementById("sleep").value);
+    if (isNaN(sleep)) sleep = 7;
+    let cigs = parseFloat(document.getElementById("cigs").value) || 0;
+    let alcohol = parseFloat(document.getElementById("alcohol").value) || 0;
+    let stress = parseFloat(document.getElementById("stress").value) || 0;
+
+    // BMI
+    let bmi = weight / ((height/100)**2);
+
+    // ---- Hazard Ratios (simplified educational model) ----
+    let HR_age = 1 + (age - 30) * 0.015;             // per year after 30 adds 1.5% (toy model)
+    if (HR_age < 0.8) HR_age = 0.8;
+
+    let HR_smoke = 1 + cigs * 0.08;                 // 1 cig -> +8%
+    if (HR_smoke < 1) HR_smoke = 1;
+
+    let HR_alcohol = 1 + alcohol * 0.04;            // 1 unit -> +4%
+    if (HR_alcohol < 1) HR_alcohol = 1;
+
+    let HR_stress = 1 + stress * 0.03;              // 1 stress point -> +3%
+    if (HR_stress < 1) HR_stress = 1;
+
+    let HR_bmi = 1.0;
+    if (bmi >= 25 && bmi < 30) HR_bmi = 1.10;
+    else if (bmi >= 30 && bmi < 35) HR_bmi = 1.30;
+    else if (bmi >= 35) HR_bmi = 1.60;
+
+    let HR_sleep = computeHR_sleep(sleep);
+
+    // Total HR as product (simplified)
+    let HR_total = HR_age * HR_smoke * HR_alcohol * HR_stress * HR_bmi * HR_sleep;
+
+    // Convert to a heuristic life expectancy estimate (illustrative only)
+    let life_expectancy = (90 / HR_total).toFixed(1);
+
+    // Output summary
+    document.getElementById("output").innerHTML = `
+        <b>Тооцоо:</b><br><br>
+        ► Нийт HR (hazard ratio): <b>${HR_total.toFixed(2)}</b><br>
+        ► Урьдчилсан дундаж наслалт (тохируулсан): <b>${life_expectancy} жил</b><br>
+        ► HR бүрийн хувь нэмэр: <br>
+        &nbsp;&nbsp;• Нас: ${HR_age.toFixed(2)} &nbsp; • Тамхи: ${HR_smoke.toFixed(2)} <br>
+        &nbsp;&nbsp;• Архидалт: ${HR_alcohol.toFixed(2)} &nbsp; • Стресс: ${HR_stress.toFixed(2)} <br>
+        &nbsp;&nbsp;• BMI: ${HR_bmi.toFixed(2)} &nbsp; • Нойр: ${HR_sleep.toFixed(2)} <br>
+        <br><i>Анхааруулга:</i> Энэ нь боловсролын загвар, клиник оношилгоо биш.
+    `;
+
+    // ---- Graph contributions ----
+    let labels = ["Нас","Тамхи","Архи","Стресс","BMI","Нойр"];
+    let values = [HR_age, HR_smoke, HR_alcohol, HR_stress, HR_bmi, HR_sleep];
+
+    if (chart) chart.destroy();
+
+    let ctx = document.getElementById("chart").getContext("2d");
+    chart = new Chart(ctx, {
+        type: "bar",
+        data: {
+            labels: labels,
+            datasets: [{
+                label: "Hazard Ratio (contribution)",
+                data: values,
+                borderWidth: 1,
+                backgroundColor: [
+                    'rgba(37,99,235,0.7)',
+                    'rgba(239,68,68,0.7)',
+                    'rgba(99,102,241,0.7)',
+                    'rgba(16,185,129,0.7)',
+                    'rgba(234,179,8,0.7)',
+                    'rgba(148,163,184,0.7)'
+                ]
+            }]
+        },
+        options: {
+            scales: { y: { beginAtZero: true } },
+            plugins: { legend: { display: false } }
+        }
+    });
+
+}
+</script>
+
+</body>
+</html>
